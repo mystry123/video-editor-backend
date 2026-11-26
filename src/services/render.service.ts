@@ -137,6 +137,10 @@ export interface RenderVideoOptions {
   outputPath: string;
   onProgress?: (update: RenderProgressUpdate) => void;
   cancelSignal?: ReturnType<typeof makeCancelSignal>['cancelSignal'];
+  /** Only these frames (inclusive); default: all. Benchmarks use it. */
+  frameRange?: [number, number];
+  /** Browser tabs for this render; default REMOTION_CONCURRENCY (else Remotion's default) */
+  concurrency?: number | null;
 }
 
 export interface RenderVideoResult {
@@ -167,7 +171,8 @@ export async function renderVideo(options: RenderVideoOptions): Promise<RenderVi
     overwrite: true,
     scale: options.scale || 1,
     puppeteerInstance,
-    concurrency: env.remotionConcurrency,
+    concurrency: options.concurrency !== undefined ? options.concurrency : env.remotionConcurrency,
+    ...(options.frameRange ? { frameRange: options.frameRange } : {}),
     // Same quality settings the Lambda renders used.
     crf: codec === 'gif' ? undefined : 18,
     imageFormat: 'png',
@@ -186,7 +191,8 @@ export async function renderVideo(options: RenderVideoOptions): Promise<RenderVi
   });
 
   const stat = await fs.stat(options.outputPath);
-  return { outputPath: options.outputPath, frames: composition.durationInFrames, sizeBytes: stat.size };
+  const frames = options.frameRange ? options.frameRange[1] - options.frameRange[0] + 1 : composition.durationInFrames;
+  return { outputPath: options.outputPath, frames, sizeBytes: stat.size };
 }
 
 /** Where a job's output is written while rendering */
